@@ -1,0 +1,516 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Niku Arena — Tournament Room & Results Hub</title>
+  <style>
+    :root {
+      --bg: #090514;
+      --card: #160d2b;
+      --card-2: #110922;
+      --border: #4c1d95;
+      --text: #f5f3ff;
+      --muted: #b7a8d8;
+      --accent: #7c3aed;
+      --ok: #16a34a;
+      --bad: #dc2626;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      margin: 0;
+      background: radial-gradient(circle at top, #24104a 0%, var(--bg) 62%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* Splash Screen using second image (1798129263188.png) */
+    #splash {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      background: #090514 url("splash.png") center / cover no-repeat;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: center;
+      padding: 28px 20px 44px;
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+    }
+    #splash.hide { opacity: 0; visibility: hidden; pointer-events: none; }
+    .splash-overlay {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to top, rgba(9,5,20,0.92) 15%, rgba(9,5,20,0.28) 60%, rgba(9,5,20,0.45) 100%);
+    }
+    .splash-content { position: relative; z-index: 2; text-align: center; }
+    .splash-sub { letter-spacing: 3px; font-size: 12px; color: #ddd6fe; text-transform: uppercase; }
+    .splash-title { font-size: 30px; font-weight: 900; margin: 4px 0 14px; color: #fff; text-shadow: 0 0 22px rgba(168,85,247,0.85); }
+
+    .wrap { max-width: 820px; margin: 0 auto; padding: 16px 16px 64px; }
+    .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-logo {
+      width: 42px; height: 42px; border-radius: 12px; object-fit: cover;
+      border: 1.5px solid #a855f7; box-shadow: 0 0 14px rgba(168,85,247,0.45);
+    }
+
+    /* Animated colourful Niku Arena title */
+    .anim-title {
+      margin: 0;
+      font-size: 21px;
+      font-weight: 900;
+      letter-spacing: 0.4px;
+      background: linear-gradient(90deg, #c084fc, #f472b6, #38bdf8, #a78bfa, #c084fc);
+      background-size: 260% auto;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      animation: flowText 4s linear infinite;
+    }
+    @keyframes flowText { to { background-position: 260% center; } }
+
+    .brand small { color: var(--muted); display: block; font-size: 12px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    nav { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+    button { border: 0; border-radius: 9px; cursor: pointer; font-weight: 700; color: var(--text); background: #261447; padding: 8px 13px; font-size: 13px; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    button.tab.active { background: linear-gradient(135deg, #7c3aed, #c026d3); color: #fff; }
+    button.primary { background: var(--ok); color: #fff; }
+    button.accent { background: var(--accent); color: #fff; }
+    button.danger { background: var(--bad); color: #fff; }
+    button.ghost { background: var(--card-2); border: 1px solid var(--border); }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 10px; }
+    .member-box { background: var(--card-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 8px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    @media (max-width: 520px) { .grid-2 { grid-template-columns: 1fr; } }
+    input, select, textarea {
+      width: 100%; padding: 10px 12px; margin-bottom: 8px; border-radius: 9px;
+      border: 1px solid #5b21b6; background: #0c061a; color: var(--text); font-size: 14px;
+    }
+    textarea { min-height: 110px; resize: vertical; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; background: #2e1065; margin-left: 6px; }
+    .badge.ok { background: rgba(22, 163, 74, 0.24); color: #86efac; }
+    .badge.bad { background: rgba(220, 38, 38, 0.24); color: #fca5a5; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .details { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+    .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #1e1038; border: 1px solid #a855f7; color: #f5f3ff; padding: 10px 16px; border-radius: 10px; font-size: 13px; z-index: 99; display: none; }
+    .err { background: #3b1118; border: 1px solid #991b1b; color: #fecaca; border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px; display: none; }
+  </style>
+</head>
+<body>
+  <div id="splash">
+    <div class="splash-overlay"></div>
+    <div class="splash-content">
+      <div class="splash-sub">Welcome To</div>
+      <div class="splash-title">Niku Arena</div>
+      <button class="accent" id="btnEnterApp">Enter Arena</button>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="top">
+      <div class="brand">
+        <img class="brand-logo" src="logo.png" alt="Niku Arena Logo" onerror="this.style.display='none'" />
+        <div>
+          <h2 class="anim-title">Niku Arena</h2>
+          <small>Tournament Room & Results Hub</small>
+        </div>
+      </div>
+      <div class="row">
+        <button class="ghost" id="btnRefresh">Refresh</button>
+        <button class="ghost" id="btnStaffToggle">Staff Login</button>
+      </div>
+    </div>
+
+    <div id="errBox" class="err"></div>
+
+    <nav>
+      <button class="tab active" data-tab="home">Home</button>
+      <button class="tab" data-tab="matches">Matches</button>
+      <button class="tab" data-tab="bookings">Bookings</button>
+      <button class="tab" data-tab="results">Results</button>
+      <button class="tab" data-tab="verify">Verify</button>
+      <button class="tab" data-tab="support">Help & Support</button>
+      <button class="tab" data-tab="staff" id="navStaff" style="display:none;">Panel</button>
+    </nav>
+
+    <div id="view"></div>
+  </div>
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const API_URL = "https://script.google.com/macros/s/AKfycbygvx9aSiqnR81cWW7WgKwMRqGBXzdH9EV3EA3yzzvPgG-YuZJdlUT3lJMX4Ffv0go/exec";
+    const SUPPORT_EMAIL_KEY = "niku_arena_user_email";
+
+    const state = {
+      tournaments: [], slots: [], blacklist: [], results: [],
+      tab: "home", selectedMatch: "", verifyUid: "", openMatch: null,
+      loading: true, submitting: false, staff: null, pin: "",
+      contactOpen: false
+    };
+
+    const esc = s => String(s ?? "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;" }[m]));
+    const norm = s => String(s || "").trim().toLowerCase();
+
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg; el.style.display = "block";
+      clearTimeout(window.__t); window.__t = setTimeout(() => el.style.display = "none", 2400);
+    }
+
+    function dismissSplash() {
+      document.getElementById("splash")?.classList.add("hide");
+    }
+
+    function getSystemLogs() {
+      return {
+        email: localStorage.getItem(SUPPORT_EMAIL_KEY) || "",
+        platform: navigator.platform || "Unknown",
+        userAgent: navigator.userAgent || "Unknown",
+        language: navigator.language || "en",
+        screen: `${window.screen.width}x${window.screen.height}`,
+        time: new Date().toISOString()
+      };
+    }
+
+    async function loadData(silent = false) {
+      if (!silent) state.loading = true;
+      render();
+      try {
+        const res = await fetch(API_URL, { cache: "no-store" });
+        const data = await res.json();
+        state.tournaments = data.tournaments || [];
+        state.slots = data.slots || [];
+        state.blacklist = data.blacklist || [];
+        state.results = data.results || [];
+        document.getElementById("errBox").style.display = "none";
+      } catch (e) {
+        const b = document.getElementById("errBox");
+        b.style.display = "block"; b.textContent = "Load error: " + e.message;
+      } finally { state.loading = false; render(); }
+    }
+
+    async function postApi(payload) {
+      const res = await fetch(API_URL, { method: "POST", body: JSON.stringify(payload) });
+      const data = await res.json();
+      if (data.error) throw new Error(data.error);
+      return data;
+    }
+
+    function setTab(tab) {
+      state.tab = tab;
+      document.querySelectorAll("button.tab").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+      render();
+    }
+
+    function getTeamSize(matchName) {
+      const t = state.tournaments.find(x => x["Match Name"] === matchName);
+      const n = Number(t?.TeamSize || 4);
+      return Number.isFinite(n) && n >= 1 ? Math.min(n, 12) : 4;
+    }
+
+    function renderHome() {
+      return `
+        <div class="card">
+          <div class="row">
+            <img class="brand-logo" src="logo.png" alt="Logo" onerror="this.style.display='none'" />
+            <div>
+              <div class="anim-title">Niku Arena</div>
+              <div class="muted">Welcome to official tournament & results hub</div>
+            </div>
+          </div>
+          <div class="row" style="margin-top:12px;">
+            <span class="badge">${state.tournaments.length} Matches</span>
+            <span class="badge">${state.slots.length} Teams</span>
+            <span class="badge ok">${state.results.length} Results</span>
+            <span class="badge bad">${state.blacklist.length} Blacklisted</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderMatches() {
+      return state.tournaments.map((t, i) => {
+        const name = t["Match Name"] || "Match";
+        const taken = state.slots.filter(s => s["Match Name"] === name);
+        const approved = taken.some(s => norm(s.Status) === "approved");
+        const latestRes = [...state.results].reverse().find(r => r["Match Name"] === name);
+        const open = state.openMatch === i;
+        return `
+          <div class="card m-card" data-i="${i}">
+            <strong>${esc(name)}</strong>
+            <span class="badge ${approved ? "ok" : ""}">${approved ? "Approved" : "Locked"}</span>
+            ${latestRes ? `<span class="badge ok">Winner: ${esc(latestRes.Winner1)}</span>` : ""}
+            <div class="muted">${esc(t.Game || "")} · ${esc(t.Time || "")} · ${taken.length}/${esc(t.MaxSlots || "?")} · Team ${esc(t.TeamSize || "4")}</div>
+            ${open ? `
+              <div class="details">
+                ${approved && t.RoomId ? `<div>Room ID: <b>${esc(t.RoomId)}</b> · Pass: <b>${esc(t.Password || "")}</b></div>` : `<div class="muted">Room ID/Pass tabhi dikhenge jab slot Approved ho.</div>`}
+                <button class="primary book-m" data-m="${esc(name)}" style="margin-top:8px;">Register Team</button>
+              </div>
+            ` : ""}
+          </div>
+        `;
+      }).join("") || `<div class="card muted">Koi match nahi hai.</div>`;
+    }
+
+    function renderBookings() {
+      const names = state.tournaments.map(t => t["Match Name"]).filter(Boolean);
+      const activeMatch = state.selectedMatch || names[0] || "";
+      const teamSize = getTeamSize(activeMatch);
+      const memberInputs = Array.from({ length: Math.max(0, teamSize - 1) }, (_, idx) => `
+        <div class="member-box">
+          <div class="muted">Member ${idx + 2}</div>
+          <div class="grid-2">
+            <input name="m_ign_${idx}" placeholder="Member ${idx + 2} IGN" required />
+            <input name="m_uid_${idx}" placeholder="Member ${idx + 2} UID" required />
+          </div>
+        </div>
+      `).join("");
+
+      return `
+        <form id="bookForm" class="card">
+          <strong>Team Registration (Team Size: ${teamSize})</strong>
+          <select id="matchSelect" name="matchName" required>
+            ${names.map(n => `<option value="${esc(n)}" ${n === activeMatch ? "selected" : ""}>${esc(n)}</option>`).join("")}
+          </select>
+          <input name="teamName" placeholder="Team Name" required />
+          <input name="captainName" placeholder="Captain Name" required />
+          <div class="grid-2">
+            <input name="ign" placeholder="Captain IGN" required />
+            <input name="gameUid" placeholder="Captain UID" required />
+          </div>
+          ${memberInputs}
+          <button class="primary" type="submit" ${state.submitting || !names.length ? "disabled" : ""}>Submit Team</button>
+        </form>
+      `;
+    }
+
+    function renderResults() {
+      if (!state.results.length) return `<div class="card muted">Abhi koi result publish nahi hua.</div>`;
+      return [...state.results].reverse().map(r => `
+        <div class="card">
+          <strong>${esc(r["Match Name"])}</strong> <span class="muted">· ${esc(r.Date || "")}</span>
+          <div style="margin-top:6px;">
+            <div>1st: <b>${esc(r.Winner1)}</b></div>
+            ${r.Winner2 ? `<div>2nd: ${esc(r.Winner2)}</div>` : ""}
+            ${r.Winner3 ? `<div>3rd: ${esc(r.Winner3)}</div>` : ""}
+          </div>
+          ${r.KillsInfo ? `<div class="muted" style="margin-top:4px;">Kills/Points: ${esc(r.KillsInfo)}</div>` : ""}
+        </div>
+      `).join("");
+    }
+
+    function renderVerify() {
+      const q = norm(state.verifyUid);
+      const blocked = new Set(state.blacklist.map(b => String(b.UID || "").trim()));
+      const rows = [];
+      state.slots.forEach(s => {
+        const list = [{ ign: s["IGN"], uid: s["Game Uid"], role: "Captain" }, ...(s.Members || []).map((m, i) => ({ ...m, role: "M" + (i + 2) }))];
+        list.forEach(p => {
+          const isBad = blocked.has(String(p.uid || "").trim());
+          const hay = `${s["Match Name"]} ${s["Team Name"]} ${p.ign} ${p.uid}`.toLowerCase();
+          if (!q || hay.includes(q)) rows.push({ match: s["Match Name"], team: s["Team Name"], status: s.Status, ...p, isBad });
+        });
+      });
+      return `
+        <div class="card">
+          <strong>Pre-Match Roster Verification</strong>
+          <input id="verifyInput" placeholder="Search UID / IGN / Team..." value="${esc(state.verifyUid)}" />
+          ${rows.map(r => `
+            <div class="details">
+              <strong>${esc(r.ign)}</strong> <span class="muted">UID: ${esc(r.uid)}</span>
+              <span class="badge ${r.isBad ? "bad" : (norm(r.status) === "approved" ? "ok" : "")}">${r.isBad ? "BLACKLISTED" : esc(r.status || "Pending")}</span>
+              <div class="muted">${esc(r.match)} · ${esc(r.team)} (${r.role})</div>
+            </div>
+          `).join("") || `<div class="muted">Koi player nahi mila.</div>`}
+        </div>
+      `;
+    }
+
+    function renderSupport() {
+      const logs = getSystemLogs();
+      return `
+        <div class="card">
+          <strong>Help & Support</strong>
+          <div class="muted" style="margin-top:4px;">If you need any help with slot approval, UID issues, or results, reach out below.</div>
+          <button class="accent" id="btnContactUs" style="margin-top:10px;">Facing any issue? Contact us</button>
+
+          ${state.contactOpen ? `
+            <form id="supportForm" class="details">
+              <div class="muted" style="margin-bottom:6px;">System Logs Auto-Attached</div>
+              <input name="email" type="email" placeholder="Your Gmail / Email ID" value="${esc(logs.email)}" required />
+              <textarea name="description" placeholder="Problem kya hai? Aapne kyun contact kiya hai, detail mein likho..." required></textarea>
+              <div class="member-box muted">
+                Device: ${esc(logs.platform)} · Screen: ${esc(logs.screen)} · Lang: ${esc(logs.language)}
+              </div>
+              <button class="primary" type="submit">Send Support Request</button>
+            </form>
+          ` : ""}
+        </div>
+      `;
+    }
+
+    function renderStaff() {
+      if (!state.staff) return `<div class="card muted">Staff login required.</div>`;
+      const isAdmin = state.staff.role === "admin";
+      const matchOpts = state.tournaments.map(t => `<option value="${esc(t["Match Name"])}">${esc(t["Match Name"])}</option>`).join("");
+      return `
+        <div class="card"><strong>Logged in:</strong> ${esc(state.staff.name)} <span class="badge ok">${esc(state.staff.role.toUpperCase())}</span></div>
+        <form id="resultForm" class="card">
+          <strong>Publish Match Result</strong>
+          <select name="matchName" required><option value="">Select Match</option>${matchOpts}</select>
+          <input name="winner1" placeholder="1st Place Winner Team" required />
+          <div class="grid-2"><input name="winner2" placeholder="2nd Place Team" /><input name="winner3" placeholder="3rd Place Team" /></div>
+          <input name="killsInfo" placeholder="Kills / Points summary" />
+          <button class="primary" type="submit">Publish Result</button>
+        </form>
+        <form id="addMatchForm" class="card">
+          <strong>Create Match</strong>
+          <input name="matchName" placeholder="Match Name" required />
+          <div class="grid-2"><input name="game" placeholder="Game" required /><input name="time" placeholder="Time" required /></div>
+          <div class="grid-2">
+            <input name="maxSlots" type="number" min="1" placeholder="Max Slots" required />
+            <select name="teamSize"><option value="1">Solo (1)</option><option value="2">Duo (2)</option><option value="4" selected>Squad (4)</option><option value="6">Custom (6)</option></select>
+          </div>
+          <div class="grid-2"><input name="roomId" placeholder="Room ID" required /><input name="password" placeholder="Password" required /></div>
+          <button class="primary" type="submit">Add Match</button>
+        </form>
+        <form id="blacklistForm" class="card">
+          <strong>Blacklist UID</strong>
+          <div class="grid-2"><input name="uid" placeholder="UID" required /><input name="reason" placeholder="Reason" /></div>
+          <button class="danger" type="submit">Blacklist UID</button>
+        </form>
+        ${isAdmin ? `
+          <form id="addStaffForm" class="card">
+            <strong>Add Moderator / Admin</strong>
+            <input name="name" placeholder="Name" required />
+            <div class="grid-2">
+              <select name="role"><option value="moderator">Moderator</option><option value="admin">Admin</option></select>
+              <input name="newPin" placeholder="New PIN (min 4)" minlength="4" required />
+            </div>
+            <button class="primary" type="submit">Add Staff</button>
+          </form>
+        ` : ""}
+        <div class="card">
+          <strong>Approve / Reject Teams</strong>
+          ${state.slots.map(s => `
+            <div class="details">
+              <strong>${esc(s["Team Name"])}</strong> <span class="badge">${esc(s.Status || "Pending")}</span>
+              <div class="muted">${esc(s["Match Name"])} · Row ${esc(s._row)}</div>
+              <div class="row" style="margin-top:6px;">
+                <button class="primary mod" data-row="${esc(s._row)}" data-st="Approved">Approve</button>
+                <button class="danger mod" data-row="${esc(s._row)}" data-st="Rejected">Reject</button>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      `;
+    }
+
+    function render() {
+      const view = document.getElementById("view");
+      document.getElementById("navStaff").style.display = state.staff ? "inline-block" : "none";
+      document.getElementById("btnStaffToggle").textContent = state.staff ? "Logout" : "Staff Login";
+      if (state.loading && !state.tournaments.length) { view.innerHTML = `<div class="card muted">Loading...</div>`; return; }
+      if (state.tab === "home") view.innerHTML = renderHome();
+      else if (state.tab === "matches") view.innerHTML = renderMatches();
+      else if (state.tab === "bookings") view.innerHTML = renderBookings();
+      else if (state.tab === "results") view.innerHTML = renderResults();
+      else if (state.tab === "verify") view.innerHTML = renderVerify();
+      else if (state.tab === "support") view.innerHTML = renderSupport();
+      else view.innerHTML = renderStaff();
+      bind();
+    }
+
+    function bind() {
+      document.querySelectorAll(".m-card").forEach(c => c.addEventListener("click", e => {
+        if (e.target.closest("button")) return;
+        const i = Number(c.dataset.i);
+        state.openMatch = state.openMatch === i ? null : i;
+        render();
+      }));
+      document.querySelectorAll(".book-m").forEach(b => b.addEventListener("click", () => { state.selectedMatch = b.dataset.m; setTab("bookings"); }));
+      document.getElementById("matchSelect")?.addEventListener("change", e => { state.selectedMatch = e.target.value; render(); });
+      document.getElementById("verifyInput")?.addEventListener("input", e => { state.verifyUid = e.target.value; render(); });
+
+      document.getElementById("btnContactUs")?.addEventListener("click", () => {
+        state.contactOpen = !state.contactOpen;
+        render();
+      });
+
+      document.getElementById("supportForm")?.addEventListener("submit", async e => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const email = String(fd.get("email") || "").trim();
+        const description = String(fd.get("description") || "").trim();
+        localStorage.setItem(SUPPORT_EMAIL_KEY, email);
+        const logs = getSystemLogs();
+        try {
+          await postApi({ action: "support", email, description, logs });
+          toast("Support request sent");
+          e.target.reset();
+        } catch (err) {
+          toast("Saved locally / Error: " + err.message);
+        }
+      });
+
+      document.getElementById("bookForm")?.addEventListener("submit", async e => {
+        e.preventDefault(); state.submitting = true; render();
+        try {
+          const fd = new FormData(e.target);
+          const teamSize = getTeamSize(fd.get("matchName"));
+          const members = [];
+          for (let i = 0; i < teamSize - 1; i++) members.push({ ign: fd.get("m_ign_" + i), uid: fd.get("m_uid_" + i) });
+          await postApi({ matchName: fd.get("matchName"), teamName: fd.get("teamName"), captainName: fd.get("captainName"), ign: fd.get("ign"), gameUid: fd.get("gameUid"), members });
+          toast("Team registered (Pending)"); await loadData(true);
+        } catch (err) { toast(err.message); } finally { state.submitting = false; render(); }
+      });
+
+      document.getElementById("resultForm")?.addEventListener("submit", async e => {
+        e.preventDefault();
+        try { await postApi({ action: "publishResult", pin: state.pin, ...Object.fromEntries(new FormData(e.target).entries()) }); toast("Result published"); e.target.reset(); await loadData(true); }
+        catch (err) { toast(err.message); }
+      });
+      document.getElementById("addMatchForm")?.addEventListener("submit", async e => {
+        e.preventDefault();
+        try { await postApi({ action: "addMatch", pin: state.pin, ...Object.fromEntries(new FormData(e.target).entries()) }); toast("Match created"); e.target.reset(); await loadData(true); }
+        catch (err) { toast(err.message); }
+      });
+      document.getElementById("blacklistForm")?.addEventListener("submit", async e => {
+        e.preventDefault();
+        try { await postApi({ action: "blacklistUid", pin: state.pin, ...Object.fromEntries(new FormData(e.target).entries()) }); toast("UID blacklisted"); e.target.reset(); await loadData(true); }
+        catch (err) { toast(err.message); }
+      });
+      document.getElementById("addStaffForm")?.addEventListener("submit", async e => {
+        e.preventDefault();
+        try { await postApi({ action: "addStaff", pin: state.pin, ...Object.fromEntries(new FormData(e.target).entries()) }); toast("Staff added"); e.target.reset(); }
+        catch (err) { toast(err.message); }
+      });
+      document.querySelectorAll(".mod").forEach(b => b.addEventListener("click", async () => {
+        try { await postApi({ action: "setStatus", row: Number(b.dataset.row), status: b.dataset.st, pin: state.pin }); toast("Status updated"); await loadData(true); }
+        catch (err) { toast(err.message); }
+      }));
+    }
+
+    document.getElementById("btnEnterApp").addEventListener("click", dismissSplash);
+    setTimeout(dismissSplash, 2600);
+
+    document.getElementById("btnRefresh").addEventListener("click", () => loadData());
+    document.getElementById("btnStaffToggle").addEventListener("click", async () => {
+      if (state.staff) { state.staff = null; state.pin = ""; if (state.tab === "staff") setTab("home"); else render(); return; }
+      const entered = prompt("Apna Admin / Moderator PIN enter karo:");
+      if (!entered) return;
+      try {
+        const res = await postApi({ action: "login", pin: entered.trim() });
+        state.staff = res.staff; state.pin = entered.trim();
+        toast("Welcome " + res.staff.name); setTab("staff");
+      } catch (err) { toast(err.message); }
+    });
+    document.querySelectorAll("button.tab").forEach(b => b.addEventListener("click", () => setTab(b.dataset.tab)));
+
+    loadData();
+  </script>
+</body>
+</html>
